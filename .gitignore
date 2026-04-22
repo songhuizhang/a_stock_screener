@@ -39,6 +39,8 @@ Thumbs.db
 
 # Output files (keep results local)
 screen_results_*.csv
+results/*.csv
+results/*.html
 
 # Logs
 *.log

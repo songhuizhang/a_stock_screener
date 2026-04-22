@@ -1,108 +1,44 @@
 #!/usr/bin/env bash
-# A股尾盘选股策略筛选器 - 一键运行脚本
-# 支持: macOS / Linux
+# A股尾盘选股策略筛选器 - 一键运行
+# 用法: bash run.sh
 
 set -euo pipefail
 
-# 颜色输出
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+BLUE='\033[0;34m'; NC='\033[0m'
 
-# 脚本路径
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-echo -e "${BLUE}"
-echo "════════════════════════════════════════════════════════════════════════════════════"
-echo "  A股尾盘选股策略筛选器"
-echo "════════════════════════════════════════════════════════════════════════════════════"
-echo -e "${NC}"
-
-# 检查 Python
-if ! command -v python3 &> /dev/null; then
-    echo -e "${RED}❌ 错误: 未找到 python3${NC}"
-    echo "请先安装 Python 3.8+"
+# ── 选择 Python（优先虚拟环境）────────────────────────────────
+if [ -f "$SCRIPT_DIR/venv/bin/python3" ]; then
+    PYTHON="$SCRIPT_DIR/venv/bin/python3"
+elif command -v python3 &>/dev/null; then
+    PYTHON="python3"
+else
+    echo -e "${RED}❌ 未找到 python3，请先运行 bash setup.sh${NC}"
     exit 1
 fi
 
-PYTHON_VERSION=$(python3 --version 2>&1 | grep -oE '[0-9]+\.[0-9]+' | head -1)
-echo -e "${GREEN}✅ Python: $PYTHON_VERSION${NC}"
+# ── 检查依赖 ──────────────────────────────────────────────────
+if ! $PYTHON -c "import akshare, baostock, pandas, yaml, rich" 2>/dev/null; then
+    echo -e "${YELLOW}⚠️  依赖未安装，正在安装...${NC}"
+    if [ -f "$SCRIPT_DIR/venv/bin/pip" ]; then
+        "$SCRIPT_DIR/venv/bin/pip" install -r requirements.txt -q
+    else
+        pip3 install -r requirements.txt -q
+    fi
+fi
 
-# 检查是否需要安装依赖
-check_and_install_deps() {
-    local missing=()
-    
-    echo -e "${BLUE}⌛ 检查依赖...${NC}"
-    
-    if ! python3 -c "import akshare" 2>/dev/null; then
-        missing+=("akshare")
-    fi
-    if ! python3 -c "import baostock" 2>/dev/null; then
-        missing+=("baostock")
-    fi
-    if ! python3 -c "import pandas" 2>/dev/null; then
-        missing+=("pandas")
-    fi
-    
-    if [ ${#missing[@]} -eq 0 ]; then
-        echo -e "${GREEN}✅ 所有依赖已安装${NC}"
-        return 0
-    fi
-    
-    echo -e "${YELLOW}⚠️ 缺失依赖: ${missing[*]}${NC}"
-    
-    # 检查是否有 requirements.txt
-    if [ ! -f "requirements.txt" ]; then
-        echo -e "${RED}❌ 错误: 未找到 requirements.txt${NC}"
-        exit 1
-    fi
-    
-    # 安装依赖
-    echo -e "${BLUE}⏳ 正在安装依赖...${NC}"
-    pip3 install -r requirements.txt --quiet
-    echo -e "${GREEN}✅ 依赖安装完成${NC}"
-}
-
-# 检查并安装依赖
-check_and_install_deps
-
-echo ""
 echo -e "${BLUE}🚀 开始执行筛选...${NC}"
 echo ""
 
-# 运行主脚本
-python3 a_stock_screener.py
+# ── 运行主程序 ────────────────────────────────────────────────
+$PYTHON screener.py
 
-# 检查是否生成了结果文件
-RESULT_FILE=$(ls -t screen_results_*.csv 2>/dev/null | head -1)
-if [ -n "$RESULT_FILE" ]; then
+# ── 显示最新结果文件 ──────────────────────────────────────────
+RESULT=$(ls -t "$SCRIPT_DIR"/results/screen_*.csv 2>/dev/null | head -1 || true)
+if [ -n "$RESULT" ]; then
     echo ""
-    echo -e "${GREEN}✅ 结果已保存至: $SCRIPT_DIR/$RESULT_FILE${NC}"
-    echo ""
-    # 显示简要结果
-    echo -e "${BLUE}📊 筛选结果摘要:${NC}"
-    python3 -c "
-import pandas as pd
-import sys
-try:
-    df = pd.read_csv('$RESULT_FILE', encoding='utf-8-sig')
-    if len(df) > 0:
-        print(f'共 {len(df)} 只股票满足全部策略')
-        print(df[['代码', '名称', '最新价', '涨跌幅%']].to_string(index=False))
-    else:
-        print('暂无股票满足全部策略')
-except Exception as e:
-    print(f'读取结果失败: {e}')
-"
-else
-    echo ""
-    echo -e "${YELLOW}⚠️ 未找到结果文件${NC}"
+    echo -e "${GREEN}📄 最新结果: $RESULT${NC}"
 fi
-
-echo ""
-echo -e "${BLUE}════════════════════════════════════════════════════════════════════════════════════${NC}"
-echo -e "完成！建议每天 14:30 之后运行以获得最佳筛选结果。"
-echo -e "${BLUE}════════════════════════════════════════════════════════════════════════════════════${NC}"

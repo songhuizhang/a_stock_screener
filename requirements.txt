@@ -1,4 +1,4 @@
-# A股尾盘选股策略筛选器 - Python依赖
+# A股尾盘选股策略筛选器 - Python 依赖
 # 安装命令: pip install -r requirements.txt
 
 # 数据采集
@@ -8,6 +8,8 @@ baostock>=0.9.1
 # 数据处理
 pandas>=2.0.0
 
-# 可选依赖 (提升性能/稳定性)
-# lxml>=4.9.0
-# requests>=2.28.0
+# 配置文件
+pyyaml>=6.0
+
+# 终端美化
+rich>=13.0.0
